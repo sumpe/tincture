@@ -26,6 +26,7 @@ iframe{position:absolute;left:-9999px;width:400px;height:800px;border:0}
 <!-- The data and marking checks load the sentences and check.js directly; the game check plays a round in the page. -->
 <script src="../js/trainer.js"></script>
 <script src="../portuguese/sentences.js"></script>
+<script src="../portuguese/spanish.js"></script>
 <script src="../portuguese/glosses.js"></script>
 <script src="../portuguese/check.js"></script>
 <script>
@@ -192,6 +193,14 @@ check("Marking: marks", brMarked.map(w => w.shown).join(" ") === "Ela perdeu o c
 const missing = markAnswer(find("I work in a bank."), "pe", "Trabalho banco").marked;
 check("Marking: marks", missing.filter(w => w.changed).map(w => w.shown).join() === "num", "a missing word is marked: " + missing.map(w => w.shown + (w.changed ? "*" : "")).join(" "));
 
+// ---- Spanish ----
+
+for (const sentence of SENTENCES) {
+  const spanish = SPANISH_SENTENCES[sentence.english];
+  check("Spanish", typeof spanish === "string" && /^[A-ZÁÉÍÓÚÑ¿¡].*\.$/.test(spanish), `${sentence.english}: ${spanish}`);
+}
+check("Spanish", Object.keys(SPANISH_SENTENCES).length === SENTENCES.length, `${Object.keys(SPANISH).length} Spanish sentences for ${SENTENCES.length}`);
+
 // ---- Gloss mode ----
 
 // Every word of the English is glossed or left out on purpose, and every gloss is in the answers:
@@ -293,6 +302,25 @@ async function playGame() {
   doc.getElementById("gtog").click();
   check("Game: gloss mode", !doc.querySelector("#en .gw") && !doc.querySelector("body > .gloss.on"), "turning it off removes the marks and the slip");
   doc.getElementById("change").click();
+  // Spanish comparison: off, then on, after a right answer and a wrong one
+  const spanishShown = answer => {
+    doc.getElementById("start").click();
+    const sentence = win.eval("questions[questionIndex]");
+    doc.getElementById("ans").value = answer === "right" ? win.eval("mainAnswer")(sentence, "pe") : "xyz abc";
+    doc.getElementById("go").click();
+    const line = doc.querySelector("#fb .es [lang=es]");
+    const shown = line ? line.textContent : null;
+    doc.getElementById("change").click();
+    return [shown, SPANISH_SENTENCES[sentence.english]];
+  };
+  check("Game: Spanish", spanishShown("right")[0] === null, "the Spanish shows while it's off");
+  doc.getElementById("es").click();
+  for (const answer of ["right", "wrong"]) {
+    const [shown, expected] = spanishShown(answer);
+    check("Game: Spanish", shown === expected, `${answer} answer: showed ${shown}, expected ${expected}`);
+  }
+  check("Game: Spanish", win.localStorage.getItem("metaphrase-pt-spanish") === "on", "the setting isn't saved");
+  doc.getElementById("es").click();
   check("Game: the variety is remembered", win.localStorage.getItem("metaphrase-pt-variant") === "pe", "not saved");
 
   win.location.hash = "#tables";

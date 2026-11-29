@@ -46,6 +46,9 @@ textarea{font:inherit;color:inherit}
 .fb .rule{color:var(--muted);font-size:.94rem}
 .fb .rule+.rule{margin-top:2px}
 .fb .k{margin-top:6px}
+/* The Spanish, when compared: set apart from the Portuguese by a rule */
+.fb .es{display:block;margin-top:8px;padding-top:7px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);color:var(--muted);font-size:.97rem}
+.fb .es [lang]{color:var(--ink)}
 #miss thead th:first-child{width:42%}
 #tbl td{white-space:normal;vertical-align:baseline}
 #tbl td:first-child{position:static;font-weight:400;color:var(--muted)}
@@ -54,6 +57,7 @@ textarea{font:inherit;color:inherit}
 #setup .link{display:flex;justify-content:center;margin-top:10px}
 /* The gloss mode's switch, as in Polyverb */
 .switch{position:relative;display:flex;align-items:center;gap:14px;min-height:50px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.35;cursor:pointer}
+.switch+.switch{border-top:0}
 .switch input{position:absolute;left:0;top:50%;width:44px;height:26px;margin:-13px 0 0;opacity:0;cursor:pointer}
 .track{position:relative;flex:none;width:44px;height:26px;border-radius:13px;background:var(--edge);transition:background-color .15s}
 .track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
@@ -115,6 +119,11 @@ textarea{font:inherit;color:inherit}
       <span class="track"></span>
       <span><span data-en="Clues">Pistas</span><small data-en="Hover over (or tap) a word for its Portuguese base form: the infinitive, the singular with its article, or a whole idiom.">Passa o rato (ou toca) numa palavra para ver a forma base em português: o infinitivo, o singular com o artigo, ou uma expressão inteira.</small></span>
     </label>
+    <label class="switch">
+      <input type="checkbox" id="es">
+      <span class="track"></span>
+      <span><span data-en="Compare with Spanish">Comparar com o espanhol</span><small data-en="After each answer, right or wrong, the sentence in Spanish too.">Depois de cada resposta, certa ou errada, a frase também em espanhol.</small></span>
+    </label>
     <button class="primary" id="start" data-en="Start">Começar</button>
     <a class="link back" href="#tables" data-en="See every sentence">Ver todas as frases</a>
   </section>
@@ -163,6 +172,7 @@ textarea{font:inherit;color:inherit}
 <script src="../js/gloss.js"></script>
 <script src="../js/games.js"></script>
 <script src="sentences.js"></script>
+<script src="spanish.js"></script>
 <script src="glosses.js"></script>
 <script src="../js/trainer.js"></script>
 <script src="check.js"></script>

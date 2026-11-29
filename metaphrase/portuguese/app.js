@@ -121,6 +121,16 @@ function hideGloss() {
   addEventListener("scroll", hideGloss, true);
 }
 
+// ---- Spanish ----
+
+// When it's on, the answer also shows the sentence in Spanish, right or wrong.
+let spanishMode = loadSetting("spanish", "off") === "on";
+byId("es").checked = spanishMode;
+byId("es").onchange = event => {
+  spanishMode = event.target.checked;
+  saveSetting("spanish", spanishMode ? "on" : "off");
+};
+
 byId("gloss").checked = glossMode;
 byId("gtog").setAttribute("aria-pressed", String(glossMode));
 byId("gloss").onchange = event => setGlossMode(event.target.checked);
@@ -242,6 +252,13 @@ function checkAnswer() {
   const otherAnswer = mainAnswer(sentence, other);
   if (!sameMainAnswer(sentence)) {
     feedback.append(setText(makeElement("span", "k"), `${portugueseWhere}: ${otherAnswer}`, `${englishWhere}: ${otherAnswer}`));
+  }
+  if (spanishMode && SPANISH_SENTENCES[sentence.english]) {
+    const spanish = withEnglish(makeElement("span", "es", "Em espanhol: "), `In Spanish: ${SPANISH_SENTENCES[sentence.english]}`);
+    const words = makeElement("span", null, SPANISH_SENTENCES[sentence.english]);
+    words.lang = "es";
+    spanish.append(words);
+    feedback.append(spanish);
   }
 
   showScore();
