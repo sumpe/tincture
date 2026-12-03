@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metaphrase tests: Polish</title>
+<link rel="stylesheet" href="../css/site.css">
+<style>
+main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+h1{margin:0 0 6px;font-weight:600;font-size:1.8rem}
+#sum{margin:0 0 24px;color:var(--muted);font-style:italic}
+.suite{margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.suite.bad{border-color:var(--bad)}
+.suite p{margin:0;display:flex;justify-content:space-between;gap:12px}
+.suite .n{color:var(--muted);font-style:italic}
+.suite ul{margin:8px 0 0;padding:0 0 0 18px;color:var(--bad);font-size:.92rem}
+iframe{position:absolute;left:-9999px;width:400px;height:800px;border:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Metaphrase tests: Polish</h1>
+  <p id="sum">Running…</p>
+  <div id="out"></div>
+</main>
+<!-- The data and marking checks load the sentences and check.js directly; the game check plays rounds in the page. -->
+<script src="../js/trainer.js"></script>
+<script src="../polish/sentences.js"></script>
+<script src="../polish/glosses.js"></script>
+<script src="../polish/check.js"></script>
+<script>
+const suites = new Map();
+function check(suite, ok, message) {
+  if (!suites.has(suite)) suites.set(suite, { pass: 0, fail: [] });
+  const entry = suites.get(suite);
+  if (ok) entry.pass++; else entry.fail.push(message);
+}
+const find = english => SENTENCES.find(sentence => sentence.english === english);
+const plain = text => plainLetters(text).toLowerCase();
+
+// ---- Patterns ----
+
+const expanded = pattern => expandPattern(pattern).map(cleanText);
+check("Patterns", expanded("a (b|c) d").join("/") === "a b d/a c d", "(b|c) is a choice");
+check("Patterns", expanded("a [b] c").join("/") === "a c/a b c", "[b] can be left out, and is shown without");
+check("Patterns", expanded("a [b|c] d").join("/") === "a d/a b d/a c d", "[b|c] is b, c or nothing");
+for (const broken of ["a (b", "a b)", "a [b", "(a]"]) {
+  let threw = false;
+  try { expandPattern(broken); } catch { threw = true; }
+  check("Patterns", threw, `"${broken}" should be refused`);
+}
+const sides = genderPatterns("a {b|c} d {e|f}");
+check("Patterns: gender", sides.m === "a b d e" && sides.f === "a c d f", `{m|f}: ${JSON.stringify(sides)}`);
+const nested = genderPatterns("{(*a|*b)|(*c|*d)} e");
+check("Patterns: gender", nested.m === "(*a|*b) e" && nested.f === "(*c|*d) e", `{(a|b)|(c|d)}: ${JSON.stringify(nested)}`);
+check("Patterns: gender", genderPatterns("a b").f === null, "no pairs, no feminine pattern");
+let threw = false;
+try { genderPatterns("a {b c"); } catch { threw = true; }
+check("Patterns: gender", threw, "an unclosed { should be refused");
+
+// ---- The sentences ----
+
+check("Sentences: how many", SENTENCES.length === 200, `${SENTENCES.length} sentences`);
+const tenses = {};
+for (const sentence of SENTENCES) tenses[sentence.tense] = (tenses[sentence.tense] || 0) + 1;
+check("Sentences: tenses", tenses.pres === 100 && tenses.past === 100 && Object.keys(tenses).length === 2, JSON.stringify(tenses));
+check("Sentences: no English twice", new Set(SENTENCES.map(s => s.english)).size === SENTENCES.length, "a sentence is listed twice");
+const usedNotes = new Set();
+for (const sentence of SENTENCES) {
+  for (const key of sentence.notes) {
+    usedNotes.add(key);
+    check("Notes: every key exists", NOTES[key], `${sentence.english}: no note "${key}"`);
+  }
+  let answers = [];
+  try { answers = answersFor(sentence); } catch (error) { check("Sentences: patterns parse", false, `${sentence.english}: ${error.message}`); continue; }
+  check("Sentences: patterns parse", answers.length > 0, `${sentence.english}: no answers`);
+  check("Sentences: the verb is marked", answers.every(a => a.words.some(w => w.verb)), `${sentence.english}: an answer without *verb`);
+  check("Sentences: a full stop", /\.$/.test(mainAnswer(sentence)), `${sentence.english}: ${mainAnswer(sentence)}`);
+  check("Sentences: the English is a sentence", /^[A-Z].*\.$/.test(sentence.english), sentence.english);
+  // Gendered sentences: masculine first, the feminine different; the rest without gender
+  if (isGendered(sentence)) {
+    check("Sentences: gender", answers[0].gender === "m" && answers.some(a => a.gender === "f"), `${sentence.english}: genders ${answers.map(a => a.gender)}`);
+    check("Sentences: gender", mainAnswer(sentence, "m") !== mainAnswer(sentence, "f"), `${sentence.english}: the feminine is the same`);
+  } else {
+    check("Sentences: gender", answers.every(a => a.gender === null), `${sentence.english}: a gender without {}`);
+  }
+  // In the past, I, you, we and they show the gender
+  if (sentence.tense === "past" && /^(I|You|We|They) /.test(sentence.english)) {
+    check("Sentences: the past shows the gender", isGendered(sentence), `${sentence.english}: no {m|f}`);
+  }
+}
+check("Notes: none unused", Object.keys(NOTES).every(key => usedNotes.has(key)), "unused: " + Object.keys(NOTES).filter(key => !usedNotes.has(key)).join(", "));
+
+// ---- Marking ----
+
+// Every accepted answer is right, with the pronoun and without; and the pronoun is shown when typed
+for (const sentence of SENTENCES) {
+  const pronouns = pronounsFor(sentence.english);
+  for (const { words, gender } of answersFor(sentence)) {
+    const text = wordsAsText(words);
+    const result = markAnswer(sentence, text);
+    check("Marking: every answer is right", result.right && !result.reordered && result.gender === gender, `${sentence.english}: "${text}"`);
+    for (const pronoun of pronouns) {
+      const withIt = markAnswer(sentence, pronoun + " " + text.charAt(0).toLowerCase() + text.slice(1));
+      check("Marking: with the pronoun", withIt.right && withIt.marked[0].key === pronoun, `${sentence.english}: "${pronoun} ${text}"`);
+    }
+  }
+}
+
+function marks(english, typed, right, noteFragment) {
+  const sentence = find(english);
+  if (!sentence) { check("Marking: examples", false, `no sentence "${english}"`); return null; }
+  const result = markAnswer(sentence, typed);
+  const notes = result.notes.map(([pl]) => pl).join(" | ");
+  check("Marking: examples", result.right === right, `"${typed}" should be ${right ? "right" : "wrong"} (notes: ${notes})`);
+  if (noteFragment) check("Marking: notes", notes.includes(noteFragment), `"${typed}": no note with "${noteFragment}" (notes: ${notes})`);
+  return result;
+}
+// Word order
+const reordered = marks("I bought a new phone yesterday.", "Kupiłem nowy telefon wczoraj.", true, "Inny szyk");
+check("Marking: word order", reordered && reordered.reordered && reordered.marked.map(w => w.key).join(" ") === "wczoraj kupiłem nowy telefon", "a reordered answer is shown in the usual order");
+marks("I work in a bank.", "W banku pracuję.", true, "Inny szyk");
+marks("I work in a bank.", "Banku w pracuję.", false);
+marks("I don’t have a car.", "Samochodu nie mam.", true, "Inny szyk");
+marks("I don’t have a car.", "Nie samochodu mam.", false);
+marks("They didn’t buy anything.", "Nie kupili nic.", true, "Inny szyk");
+// Gender: either, but not mixed
+const feminine = marks("I bought a new phone yesterday.", "Wczoraj kupiłam nowy telefon.", true);
+check("Marking: gender", feminine && feminine.gender === "f" && feminine.usual, "kupiłam is the usual feminine answer");
+marks("You (informal) were very tired.", "Byłaś bardzo zmęczona.", true);
+marks("You (informal) were very tired.", "Byłeś bardzo zmęczona.", false, "zmęczony");
+marks("They called the doctor.", "One zadzwoniły do lekarza.", true);
+// Cases, verbs, letters
+marks("I don’t have a car.", "Nie mam samochód.", false, "przypadek");
+marks("We are students.", "Jesteśmy studenci.", false, "przypadek");
+marks("I work in a bank.", "Pracuje w banku.", false, "on albo ona");
+marks("They read the newspaper in the kitchen.", "Czytam gazetę w kuchni.", false, "osobę");
+marks("I live in a small flat near the centre.", "Mieszkam w malym mieszkaniu blisko centrum.", false, "tylko polskie litery");
+marks("She lost her phone on the train.", "Zgubila telefon w pociagu.", false, "Polskie litery się liczą");
+marks("We waited for the bus for an hour.", "Czekaliśmy autobus godzinę.", false, "Brakuje «na»");
+marks("She waits for the bus every morning.", "Czeka na autobus codziennie rano.", true);
+marks("She waits for the bus every morning.", "Czeka dla autobusu codziennie rano.", false);
+// Alternatives
+const alternative = marks("I read an interesting book about Kraków.", "Czytałem ciekawą książkę o Krakowie.", true);
+check("Marking: alternatives", alternative && !alternative.usual, "czytałem is right, but not the usual answer");
+marks("He sold his old bicycle.", "Sprzedał stary rower.", true);
+marks("He sold his old bicycle.", "Sprzedał jego stary rower.", false);
+
+// ---- Gloss mode ----
+
+// Every word of the English is glossed or left out on purpose, and every gloss is in the answers:
+// the first three letters of its main word turn up in the sentence's pattern.
+// Base forms whose inflections start otherwise: pies → psa, jeść → jem
+const OTHER_STEMS = { pies: ["ps"], las: ["les"], wies: ["wsi"], rok: ["lat"], jesc: ["je"], pic: ["pij", "pil"], miec: ["ma", "mia", "mie"],
+  dac: ["dal"], byc: ["jest", "byl"], "bac sie": ["boi"], zjesc: ["zje", "zja"], pojsc: ["posz"] };
+const usedGlosses = new Set();
+for (const sentence of SENTENCES) {
+  for (const key of Object.keys(GLOSS_OVERRIDES[sentence.english] || {})) {
+    check("Glosses: overrides", sentence.english.toLowerCase().includes(key), `${sentence.english}: no "${key}" to override`);
+  }
+  const pattern = plain(sentence.pattern);
+  for (const { text, gloss } of glossSegments(sentence)) {
+    const words = text.match(/[\p{L}’']+/gu) || [];
+    if (!gloss) {
+      for (const word of words) check("Glosses: every word glossed or left out", NOT_GLOSSED.has(glossKey(word)), `${sentence.english}: "${word}"`);
+      continue;
+    }
+    words.forEach(word => usedGlosses.add(glossKey(word)));
+    usedGlosses.add(words.map(glossKey).join(" "));
+    const glossWords = plain(gloss).split(" ");
+    const main = glossWords.find(word => word.length >= 4) || glossWords[0];
+    const stems = OTHER_STEMS[plain(gloss)] || OTHER_STEMS[main] || [main.slice(0, 3)];
+    check("Glosses: in the answers", stems.some(stem => pattern.includes(stem)) || pattern.includes(main.slice(0, 3)), `${sentence.english}: "${text}" → "${gloss}", but no "${stems.join("/")}" in the pattern`);
+  }
+}
+const unusedGlosses = Object.keys(GLOSSES).filter(key => !usedGlosses.has(key));
+check("Glosses: none unused", unusedGlosses.length === 0, "unused: " + unusedGlosses.join(", "));
+const unusedPhrases = Object.keys(GLOSS_PHRASES).filter(key => !usedGlosses.has(key));
+check("Glosses: no idiom unused", unusedPhrases.length === 0, "unused: " + unusedPhrases.join(", "));
+const glossOf = (english, word) => glossSegments(find(english)).find(segment => segment.text === word)?.gloss;
+check("Glosses", glossOf("I bought a new phone yesterday.", "bought") === "kupić" && glossOf("We buy bread at the bakery.", "buy") === "kupować", "bought → kupić, buy → kupować");
+check("Glosses", glossOf("I work in a bank.", "work") === "pracować" && glossOf("I go to work by bus.", "work") === "praca", "work: the verb after I, the noun after to");
+check("Glosses", glossOf("I go to work by bus.", "go") === "jeździć" && glossOf("We go to the cinema on Fridays.", "go") === "chodzić", "go, by sentence");
+check("Glosses", glossOf("He wears glasses.", "glasses") === "okulary", "plural-only nouns stay plural");
+check("Glosses", glossOf("You (informal) read a lot of books.", "a lot of") === "dużo", "a lot of is one gloss, not three");
+check("Glosses", glossOf("He fell in love with a girl from Gdańsk.", "fell in love") === "zakochać się", "fell in love is one gloss");
+check("Glosses", glossOf("You (informal) are tired after work.", "tired") === "zmęczony", "adjectives in the masculine singular");
+
+// ---- Playing the game ----
+
+function loadPage(src) {
+  return new Promise(resolve => {
+    const frame = document.createElement("iframe");
+    frame.src = src;
+    frame.onload = () => resolve(frame.contentWindow);
+    document.body.appendChild(frame);
+  });
+}
+
+async function playGame() {
+  const errors = [];
+  const win = await loadPage("../polish/index.html");
+  win.addEventListener("error", e => errors.push(e.message));
+  const doc = win.document;
+  const word = win.eval("sentencesWord");
+  check("Game: Polish plurals", [1, 2, 4, 5, 12, 14, 22, 25, 100, 104].map(word).join(" ") === "zdanie zdania zdania zdań zdań zdań zdania zdań zdań zdania", [1, 2, 4, 5, 12, 14, 22, 25, 100, 104].map(word).join(" "));
+  for (const [tense, count] of [["both", "40"], ["pres", "20"], ["past", "10"]]) {
+    doc.querySelector(`#tense [data-v="${tense}"]`).click();
+    doc.querySelector(`#count [data-v="${count}"]`).click();
+    doc.getElementById("start").click();
+    const total = win.eval("questions.length");
+    let expected = 0;
+    for (let k = 0; k < total; k++) {
+      const sentence = win.eval("questions[questionIndex]");
+      check("Game", tense === "both" || sentence.tense === tense, `${tense}: a ${sentence.tense} sentence`);
+      const right = k % 3 !== 0;
+      const feminine = k % 2 === 0 && isGendered(sentence);
+      doc.getElementById("ans").value = right ? mainAnswer(sentence, feminine ? "f" : null) : "xyz abc";
+      if (right) expected++;
+      doc.getElementById("go").click();
+      const fb = doc.getElementById("fb");
+      check("Game", !fb.hidden && fb.classList.contains(right ? "ok" : "bad"), `${tense}: question ${k + 1} marked wrongly`);
+      if (right && isGendered(sentence)) {
+        const label = feminine ? "Forma męska" : "Forma żeńska";
+        check("Game: the other gender", fb.textContent.includes(`${label}: ${mainAnswer(sentence, feminine ? "m" : "f")}`), `${sentence.english}: no "${label}" line`);
+      }
+      if (!isGendered(sentence)) check("Game: the other gender", !fb.textContent.includes("Forma "), `${sentence.english}: a gender line without a gender`);
+      doc.getElementById("go").click();
+    }
+    check("Game", total === Number(count), `${tense}: ${total} questions, expected ${count}`);
+    check("Game", !doc.getElementById("done").hidden, `${tense}: the results never showed`);
+    check("Game", doc.getElementById("res").textContent === `${expected} / ${total}`, `${tense}: score "${doc.getElementById("res").textContent}", expected ${expected} / ${total}`);
+    check("Game", doc.querySelectorAll("#miss tbody tr").length === total - expected, `${tense}: rows to review`);
+    doc.getElementById("change").click();
+  }
+  // Gloss mode, from the card's own toggle
+  doc.getElementById("start").click();
+  doc.getElementById("gtog").click();
+  const glossed = [...doc.querySelectorAll("#en .gw")];
+  check("Game: gloss mode", glossed.length > 0 && glossed.every(w => w.dataset.pl), "no glossed words after turning it on");
+  check("Game: gloss mode", doc.getElementById("en").textContent === win.eval("questions[questionIndex]").english, "the sentence reads the same with glosses");
+  glossed[0].dispatchEvent(new win.PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+  const slip = doc.querySelector("body > .gloss.on");
+  check("Game: gloss mode", slip && slip.textContent === glossed[0].dataset.pl, "hovering shows the base form");
+  check("Game: gloss mode", win.localStorage.getItem("metaphrase-pl-gloss") === "on" && doc.getElementById("gloss").checked, "the setting is saved and the setup switch follows");
+  doc.getElementById("gtog").click();
+  check("Game: gloss mode", !doc.querySelector("#en .gw") && !doc.querySelector("body > .gloss.on"), "turning it off removes the marks and the slip");
+  doc.getElementById("change").click();
+
+  win.location.hash = "#tables";
+  for (const tense of ["pres", "past"]) {
+    doc.querySelector(`#ttense [data-v="${tense}"]`).click();
+    const rows = doc.querySelectorAll("#tbl tbody tr").length;
+    check("Sentence list", rows === SENTENCES.filter(s => s.tense === tense).length && rows > 0, `${tense}: ${rows} rows`);
+    const feminineLines = doc.querySelectorAll("#tbl .f").length;
+    check("Sentence list", feminineLines === SENTENCES.filter(s => s.tense === tense && isGendered(s)).length, `${tense}: ${feminineLines} feminine lines`);
+  }
+  // The game's name opens the menu of games, with Metaphrase as the current one
+  const brand = doc.querySelector(".nav .brand"), menu = doc.getElementById("games-menu");
+  brand.click();
+  const items = [...menu.querySelectorAll("a")];
+  check("Games menu", !menu.hidden && items[2] && items[2].getAttribute("aria-current") === "true", "Metaphrase isn't the current game");
+  check("Languages", [...doc.querySelectorAll(".langs a")].map(a => a.textContent).join("|") === "Português|Polski", "the language links");
+  check("No script errors", errors.length === 0, errors.join("; "));
+}
+
+// ---- Report ----
+
+function report() {
+  const out = document.getElementById("out");
+  let passed = 0, failed = 0;
+  for (const [name, { pass, fail }] of suites) {
+    passed += pass;
+    failed += fail.length;
+    const div = document.createElement("div");
+    div.className = "suite" + (fail.length ? " bad" : "");
+    const p = document.createElement("p");
+    const title = document.createElement("span");
+    title.textContent = name;
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = fail.length ? `${fail.length} failed, ${pass} passed` : `${pass} passed`;
+    p.append(title, n);
+    div.append(p);
+    if (fail.length) {
+      const ul = document.createElement("ul");
+      for (const message of fail.slice(0, 30)) {
+        const li = document.createElement("li");
+        li.textContent = message;
+        ul.append(li);
+      }
+      div.append(ul);
+    }
+    out.append(div);
+  }
+  document.getElementById("sum").textContent = failed ? `${failed} failing, ${passed} passing` : `All ${passed} passing`;
+}
+
+playGame().catch(error => check("No script errors", false, error.message)).finally(report);
+</script>
+</body>
+</html>

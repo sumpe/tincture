@@ -4,7 +4,7 @@ Grammar drills games.
 
 - **[Polyverb](polyverb/)**: verb conjugation in Portuguese, Polish and Swedish.
 - **[Casebook](casebook/)**: noun plurals, cases and gender in Portuguese, Polish and Swedish.
-- **[Metaphrase](metaphrase/)**: translating sentences from English into European or Brazilian Portuguese.
+- **[Metaphrase](metaphrase/)**: translating sentences from English into European or Brazilian Portuguese, or into Polish.
 
 Nothing to install: open `index.html` in a browser.
 

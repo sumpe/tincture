@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polskie zdania 🥟</title>
+<meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#19110c" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../css/site.css">
+<link rel="stylesheet" href="../css/trainer.css">
+<style>
+:root{
+  --accent:#9b2c3a;
+  --fill:#9b2c3a;
+  --fill-hi:#86232f;
+  --tint:#f1dcd9;
+  --ring:rgba(155,44,58,.2);
+  --tag:#9b2c3a;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --accent:#eb98a1;
+    --fill:#a3404c;
+    --fill-hi:#b04b57;
+    --tint:#3e2025;
+    --ring:rgba(235,152,161,.25);
+    --tag:#eb98a1;
+  }
+}
+:root[data-theme="dark"]{
+  --accent:#eb98a1;
+  --fill:#a3404c;
+  --fill-hi:#b04b57;
+  --tint:#3e2025;
+  --ring:rgba(235,152,161,.25);
+  --tag:#eb98a1;
+}
+
+/* Sentences rather than words: smaller type, and the answer box wraps */
+textarea{font:inherit;color:inherit}
+.en{margin:0 auto;max-width:100%;width:fit-content;font-weight:600;font-size:clamp(1.35rem,5.6vw,1.6rem);line-height:1.3;text-align:center;text-wrap:balance}
+#ans{min-height:0;height:auto;font-size:1.25rem;line-height:1.35;text-align:left;resize:none}
+.fb{text-align:left}
+.fb .fa{font-size:1.12rem}
+.fb .fix{display:block;margin-top:6px;color:var(--ink);font-size:.97rem;text-wrap:pretty}
+.fb .rule{color:var(--muted);font-size:.94rem}
+.fb .rule+.rule{margin-top:2px}
+.fb .k{margin-top:6px}
+#miss thead th:first-child{width:42%}
+#tbl td{white-space:normal;vertical-align:baseline}
+#tbl td:first-child{position:static;font-weight:400;color:var(--muted)}
+#tbl th:first-child{position:static}
+#tbl td:last-child{font-weight:600}
+/* The other gender's answer, under the usual one in the list of sentences */
+#tbl .f{display:block;color:var(--muted);font-weight:400}
+#setup .link{display:flex;justify-content:center;margin-top:10px}
+/* The gloss mode's switch, as in Polyverb */
+.switch{position:relative;display:flex;align-items:center;gap:14px;min-height:50px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.35;cursor:pointer}
+.switch input{position:absolute;left:0;top:50%;width:44px;height:26px;margin:-13px 0 0;opacity:0;cursor:pointer}
+.track{position:relative;flex:none;width:44px;height:26px;border-radius:13px;background:var(--edge);transition:background-color .15s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+.track{background:var(--fill)}
+.switch input:checked+.track::after{transform:translateX(18px)}
+.switch input:focus-visible+.track{outline:2px solid var(--focus);outline-offset:2px}
+.switch small{display:block;margin-top:2px;color:var(--muted);font-size:.86rem}
+/* Gloss mode: the words underlined with dots; the base form shows on hover or tap */
+.gw{text-decoration:underline dotted var(--accent);text-decoration-thickness:1.5px;text-underline-offset:.22em;border-radius:3px;cursor:help}
+.gw:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.gtog{min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font-size:.85rem;font-style:normal;transition:background-color .15s,border-color .15s,color .15s}
+.gtog[aria-pressed="true"]{background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:600}
+/* Progress, the toggle and the score: equal outer columns, so the toggle sits on the card's centre line like the sentence */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#score{justify-self:end}
+@media (hover:hover){.gtog:hover{border-color:var(--edge)}}
+.keys{--keys:9}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Metaphrase"><div class="in">
+  <a class="brand" href="../index.html">Metaphrase</a>
+  <div class="langs">
+    <a href="../portuguese/index.html" lang="pt-PT" data-en="Portuguese"><span class="fl pt" aria-hidden="true"></span>Português</a>
+    <a href="../polish/index.html" lang="pl" aria-current="page" data-en="Polish"><span class="fl pl" aria-hidden="true"></span>Polski</a>
+  </div>
+</div></nav>
+<header class="mast"><div class="in">
+  <h1 data-en="Polish Sentences">Polskie zdania&nbsp;🥟</h1>
+  <p class="sub" id="sub" data-en="Translate the sentence; the Polish letters count.">Przetłumacz zdanie; polskie litery się liczą.</p>
+  <nav class="tabs" aria-label="Sekcje">
+    <a href="#game" id="tab-game" aria-current="page" data-en="Practice">Trening</a>
+    <a href="#tables" id="tab-tables" data-en="Sentences">Zdania</a>
+  </nav>
+</div></header>
+<main>
+  <section id="setup">
+    <span class="lbl" id="l-t" data-en="Tense">Czas</span>
+    <div class="seg tight" id="tense" role="group" aria-labelledby="l-t">
+      <button data-v="pres" aria-pressed="false" data-en="Present">Teraźniejszy</button>
+      <button data-v="past" aria-pressed="false" data-en="Past">Przeszły</button>
+      <button data-v="both" class="on" aria-pressed="true" data-en="Both">Oba</button>
+    </div>
+    <p class="hint" id="about" aria-live="polite"></p>
+    <span class="lbl" id="l-n" data-en="Number of sentences">Liczba zdań</span>
+    <div class="seg" id="count" role="group" aria-labelledby="l-n">
+      <button data-v="10" aria-pressed="false">10</button>
+      <button data-v="20" class="on" aria-pressed="true">20</button>
+      <button data-v="30" aria-pressed="false">30</button>
+      <button data-v="40" aria-pressed="false">40</button>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="gloss">
+      <span class="track"></span>
+      <span><span data-en="Clues">Podpowiedzi</span><small data-en="Hover over (or tap) a word for its Polish base form: the infinitive, the nominative singular, or a whole idiom.">Najedź na słowo (albo je dotknij), żeby zobaczyć jego formę podstawową po polsku: bezokolicznik, mianownik liczby pojedynczej albo całe wyrażenie.</small></span>
+    </label>
+    <button class="primary" id="start" data-en="Start">Zacznij</button>
+    <a class="link back" href="#tables" data-en="See every sentence">Zobacz wszystkie zdania</a>
+  </section>
+
+  <section id="quiz" hidden>
+    <div class="top"><span id="prog"></span><button class="gtog" id="gtog" type="button" aria-pressed="false" data-en="Clues: the words' base forms, on hover or tap">Podpowiedzi</button><span id="score"></span></div>
+    <div class="bar"><div id="fill"></div></div>
+    <p class="ask" data-en="Translate">Przetłumacz</p>
+    <p class="en" id="en" lang="en"></p>
+    <p class="case" id="tag"></p>
+    <textarea id="ans" rows="3" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Twoje tłumaczenie"></textarea>
+    <div class="keys" id="keys" role="group" aria-label="Polskie litery"></div>
+    <div id="fb" class="fb" role="status" hidden></div>
+    <button class="primary" id="go">Sprawdź</button>
+  </section>
+
+  <section id="done" hidden>
+    <div id="res"></div>
+    <div id="pct"></div>
+    <p id="misshead" data-en="To review">Do powtórki</p>
+    <table id="miss">
+      <thead><tr><th scope="col" data-en="In English">Po angielsku</th><th scope="col" data-en="You wrote, and the answer">Twoja odpowiedź i poprawna</th></tr></thead>
+    </table>
+    <button class="primary" id="again" data-en="Play again">Zagraj jeszcze raz</button>
+    <button class="ghost" id="change" data-en="Change options">Zmień ustawienia</button>
+  </section>
+
+  <section id="tbl-view" data-wide hidden>
+    <p class="sub" data-en="Every sentence, with its usual translation; where the gender shows, the feminine underneath.">Wszystkie zdania z ich zwykłym tłumaczeniem; tam, gdzie widać rodzaj, pod spodem forma żeńska.</p>
+    <div class="seg" id="ttense" role="group" aria-label="Czas">
+      <button data-v="pres" class="on" aria-pressed="true" data-en="Present">Czas teraźniejszy</button>
+      <button data-v="past" aria-pressed="false" data-en="Past">Czas przeszły</button>
+    </div>
+    <p class="count" id="tcount"></p>
+    <div class="tw"><table id="tbl"></table></div>
+    <a class="link back" href="#game" data-en="Back to the game">Wróć do gry</a>
+  </section>
+</main>
+<footer class="foot">A component of the <a href="../../index.html">Tincture Project</a> by Piotrek</footer>
+
+<script src="../js/gloss.js"></script>
+<script src="../js/games.js"></script>
+<script src="sentences.js"></script>
+<script src="glosses.js"></script>
+<script src="../js/trainer.js"></script>
+<script src="check.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
