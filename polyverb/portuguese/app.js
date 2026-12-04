@@ -11,6 +11,10 @@ const TENSES_SHORT_EN = ["present", "preterite", "imperfect", "pluperfect", "fut
 const PRESENT = 0, PRETERITE = 1, IMPERFECT = 2, PLUPERFECT = 3, FUTURE = 4, CONDITIONAL = 5;
 const PRESENT_SUBJUNCTIVE = 6, IMPERFECT_SUBJUNCTIVE = 7, FUTURE_SUBJUNCTIVE = 8;
 const isSubjunctive = tense => tense >= PRESENT_SUBJUNCTIVE;
+// The future and the conditional: their endings are the same for every verb (farei, cantarei), so in
+// any round each of their persons is asked only once, whatever the verb
+const SAME_ENDINGS = new Set([FUTURE, CONDITIONAL]);
+const sharesEndings = ({ tense }) => SAME_ENDINGS.has(tense);
 const TIMELINE_OF_TENSE = ["present", "past", "past", "pluperfect", "future", "conditional", "present", "past", "future"];
 
 const PERSONS = [
@@ -257,9 +261,11 @@ multiChoice(
 
 // "Todos": every form in the chosen groups. Every tense and person of each irregular verb, and with
 // the regular group, every tense and person of -ar, -er and -ir, each on a regular verb of that
-// conjugation; but a tense whose endings go on the whole infinitive (ENDINGS_ON_INFINITIVE: the
-// future, the conditional, the future subjunctive) is the same in all three, so each of its persons
-// comes up once, on one of the three. The tenses and persons are those the settings leave in.
+// conjugation; but the future subjunctive's endings go on the whole infinitive, the same in all three,
+// so each of its persons comes up once, on one of the three. The future and the conditional have the
+// same endings for every verb, so each of their persons comes up once in the whole round (SAME_ENDINGS).
+// The tenses and persons are those the settings leave in.
+
 function slotsInUse() {
   const persons = personsInUse().filter(person => person !== VOS || byId("vos").checked);
   const skipFutureAndConditional = byId("syn").checked;
@@ -276,9 +282,10 @@ function irregularVerbsChosen() {
 function showAllCount() {
   describeBlitz();
   const slots = slotsInUse();
-  const onInfinitive = slots.filter(({ tense }) => tense in ENDINGS_ON_INFINITIVE).length;
-  const regularForms = chosenGroups.includes("regular") ? 3 * (slots.length - onInfinitive) + onInfinitive : 0;
-  byId("all-n").textContent = irregularVerbsChosen().length * slots.length + regularForms;
+  const shared = slots.filter(sharesEndings), own = slots.filter(slot => !sharesEndings(slot));
+  const onInfinitive = own.filter(({ tense }) => tense in ENDINGS_ON_INFINITIVE).length;
+  const regularForms = chosenGroups.includes("regular") ? 3 * (own.length - onInfinitive) + onInfinitive : 0;
+  byId("all-n").textContent = shared.length + irregularVerbsChosen().length * own.length + regularForms;
 }
 // ---- Blitz ----
 
@@ -346,7 +353,7 @@ function startRound() {
   if (questionCount === "all") questions = everyForm();
   else if (questionCount === "blitz") questions = blitz(blitzVerb);
   else {
-    questions = shuffled(candidates).slice(0, questionCount);
+    questions = oncePerSharedEnding(shuffled(candidates)).slice(0, questionCount);
     swapInRegularVerbs(questions.filter(question => isRegularModel(question.verb)));
   }
   questionIndex = 0;
@@ -368,10 +375,12 @@ function blitz(verb) {
 }
 
 // Every form once: the irregular verbs' own, and the regular ones each on a verb dealt from its
-// conjugation like a card, each verb once before any comes up again (the conjugations for the tenses
-// on the infinitive are dealt the same way). Then all in random order.
+// conjugation like a card, each verb once before any comes up again (the conjugation for the future
+// subjunctive is dealt the same way). Each person of the future and the conditional comes up once,
+// on a verb dealt from all those chosen. Then all in random order.
 function everyForm() {
   const slots = slotsInUse();
+  const shared = slots.filter(sharesEndings), own = slots.filter(slot => !sharesEndings(slot));
   const dealer = cards => {
     let deck = [];
     return () => {
@@ -380,22 +389,44 @@ function everyForm() {
     };
   };
   const questions = [];
+  const askIrregular = (verb, tense, person) => questions.push({ verb, tense, person, answers: answersFor(VERB_TABLES[verb][tense], person) });
+  const dealVerb = { ar: dealer(REGULAR_VERBS.ar), er: dealer(REGULAR_VERBS.er), ir: dealer(REGULAR_VERBS.ir) };
+  const askRegular = (conjugation, tense, person) => {
+    const verb = dealVerb[conjugation]();
+    questions.push({ verb, tense, person, isRegular: true, answers: answersFor(conjugateRegular(verb)[tense], person) });
+  };
+  const regular = chosenGroups.includes("regular");
   for (const verb of irregularVerbsChosen()) {
-    for (const { tense, person } of slots) questions.push({ verb, tense, person, answers: answersFor(VERB_TABLES[verb][tense], person) });
+    for (const { tense, person } of own) askIrregular(verb, tense, person);
   }
-  if (chosenGroups.includes("regular")) {
-    const dealVerb = { ar: dealer(REGULAR_VERBS.ar), er: dealer(REGULAR_VERBS.er), ir: dealer(REGULAR_VERBS.ir) };
+  if (regular) {
     const dealConjugation = dealer(["ar", "er", "ir"]);
-    const ask = (conjugation, tense, person) => {
-      const verb = dealVerb[conjugation]();
-      questions.push({ verb, tense, person, isRegular: true, answers: answersFor(conjugateRegular(verb)[tense], person) });
-    };
-    for (const { tense, person } of slots) {
-      if (tense in ENDINGS_ON_INFINITIVE) ask(dealConjugation(), tense, person);
-      else for (const conjugation of ["ar", "er", "ir"]) ask(conjugation, tense, person);
+    for (const { tense, person } of own) {
+      if (tense in ENDINGS_ON_INFINITIVE) askRegular(dealConjugation(), tense, person);
+      else for (const conjugation of ["ar", "er", "ir"]) askRegular(conjugation, tense, person);
     }
   }
+  // The future and the conditional: each person once, on an irregular verb or a regular conjugation
+  const dealSource = dealer([...irregularVerbsChosen(), ...(regular ? ["ar", "er", "ir"] : [])]);
+  for (const { tense, person } of shared) {
+    const source = dealSource();
+    if (source in dealVerb) askRegular(source, tense, person);
+    else askIrregular(source, tense, person);
+  }
   return withoutRepeats(shuffled(questions));
+}
+
+// Drops a future or conditional question whose person has already been asked in that tense,
+// whatever the verb: their endings are the same for every verb.
+function oncePerSharedEnding(questions) {
+  const asked = new Set();
+  return questions.filter(question => {
+    if (!sharesEndings(question)) return true;
+    const key = question.tense + "-" + question.person;
+    if (asked.has(key)) return false;
+    asked.add(key);
+    return true;
+  });
 }
 
 // A verb comes up many times in a round; this keeps the same verb from coming up twice in
