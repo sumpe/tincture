@@ -222,8 +222,9 @@ addLetterKeys(["á", "à", "â", "ã", "é", "ê", "í", "ó", "ô", "õ", "ú",
 
 let questionCount = 20;
 let chosenGroups = ["regular", "essential"];
+let blitzVerb = loadSetting("blitz-verb", "fazer"); // the verb for a blitz, remembered
 
-singleChoice("seg", value => { questionCount = value === "all" ? "all" : Number(value); });
+singleChoice("seg", value => { questionCount = value === "all" || value === "blitz" ? value : Number(value); showBlitzPick(); });
 // The variant can be chosen on the setup screen or above the tables; both trays show the same choice.
 function chooseVariant(value) {
   variant = value;
@@ -273,11 +274,54 @@ function irregularVerbsChosen() {
   return Object.keys(VERB_TABLES).filter(verb => chosenGroups.includes(GROUP_OF_VERB[verb]) && !isRegularModel(verb));
 }
 function showAllCount() {
+  describeBlitz();
   const slots = slotsInUse();
   const onInfinitive = slots.filter(({ tense }) => tense in ENDINGS_ON_INFINITIVE).length;
   const regularForms = chosenGroups.includes("regular") ? 3 * (slots.length - onInfinitive) + onInfinitive : 0;
   byId("all-n").textContent = irregularVerbsChosen().length * slots.length + regularForms;
 }
+// ---- Blitz ----
+
+// The menu lists the irregular verbs by group, then every regular verb.
+{
+  const menu = byId("blitz-verb");
+  const addGroup = (label, verbs) => {
+    const group = makeElement("optgroup");
+    group.label = label;
+    for (const verb of verbs) group.append(makeElement("option", null, verb));
+    menu.append(group);
+  };
+  for (const group of ["essential", "common", "supplementary"]) addGroup(GROUP_NAMES[group], VERB_GROUPS[group]);
+  const byName = verbs => [...verbs].sort((a, b) => a.localeCompare(b, "pt"));
+  for (const ending of ["ar", "er", "ir"]) addGroup(`Regulares em -${ending}`, byName(new Set([...REGULAR_VERBS[ending], ...VERB_GROUPS.regular.filter(verb => verb.endsWith(ending))])));
+  if (![...menu.options].some(option => option.value === blitzVerb)) blitzVerb = "fazer";
+  menu.value = blitzVerb;
+  menu.onchange = () => {
+    blitzVerb = menu.value;
+    saveSetting("blitz-verb", blitzVerb);
+    describeBlitz();
+  };
+}
+function describeBlitz() {
+  const n = slotsInUse().length;
+  setText(byId("blitz-about"), `As ${n} formas de ${blitzVerb}, por ordem aleatória.`, `All ${n} forms of ${blitzVerb}, in random order.`);
+}
+// In a blitz, the verb menu takes the place of the groups
+function showBlitzPick() {
+  byId("blitz-pick").hidden = questionCount !== "blitz";
+  byId("groups-pick").hidden = questionCount === "blitz";
+}
+// From a verb's table: straight into a blitz of it
+function startBlitz(verb) {
+  blitzVerb = verb;
+  saveSetting("blitz-verb", verb);
+  byId("blitz-verb").value = verb;
+  document.querySelector('#seg [data-v="blitz"]').click();
+  describeBlitz();
+  history.replaceState(null, "", "#game");
+  startRound();
+}
+
 showAllCount();
 byId("vos").addEventListener("change", showAllCount);
 byId("syn").addEventListener("change", showAllCount);
@@ -300,6 +344,7 @@ function startRound() {
     });
   }
   if (questionCount === "all") questions = everyForm();
+  else if (questionCount === "blitz") questions = blitz(blitzVerb);
   else {
     questions = shuffled(candidates).slice(0, questionCount);
     swapInRegularVerbs(questions.filter(question => isRegularModel(question.verb)));
@@ -310,6 +355,16 @@ function startRound() {
   mistakes = [];
   showSection("quiz");
   showQuestion();
+}
+
+// Blitz: every form of one verb, the tenses and persons the settings leave in, in random order.
+// A regular verb that isn't in VERB_TABLES is conjugated by rule, and its typos in the stem forgiven.
+const conjugationOf = verb => VERB_TABLES[verb] || conjugateRegular(verb);
+const isRegularVerb = verb => !VERB_TABLES[verb] || isRegularModel(verb);
+function blitz(verb) {
+  const forms = conjugationOf(verb);
+  return shuffled(slotsInUse().map(({ tense, person }) =>
+    ({ verb, tense, person, isRegular: isRegularVerb(verb), answers: answersFor(forms[tense], person) })));
 }
 
 // Every form once: the irregular verbs' own, and the regular ones each on a verb dealt from its
@@ -569,6 +624,14 @@ function buildTables() {
   byId("es-hint").hidden = !showSpanish;
 
   const verbs = Object.keys(VERB_TABLES).filter(verb => tableVerbs.includes(verb));
+  const blitzButtons = byId("blitz-go");
+  blitzButtons.textContent = "";
+  for (const verb of verbs) {
+    const button = withEnglish(makeElement("button", null, `Blitz: ${verb}`), `Every form of ${verb}, in random order`);
+    button.type = "button";
+    button.onclick = () => startBlitz(verb);
+    blitzButtons.append(button);
+  }
   const persons = personsInUse();
   const table = byId("tbl");
   table.textContent = "";

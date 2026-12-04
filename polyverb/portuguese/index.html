@@ -72,6 +72,14 @@ thead tr:first-child:not(:last-child) th{border-bottom:0;padding-bottom:2px}
 thead tr:nth-child(2) th{color:var(--muted);font-weight:400;font-style:italic;font-size:.9rem;text-align:center}
 th.pt,td.pt{background:var(--col-pt);border-left:1px solid var(--line)}
 th.es,td.es{background:var(--col-es)}
+/* Blitz: the verb menu in the setup, and a button for each verb above its table */
+.pick{display:block;width:100%;min-height:48px;margin:0 0 6px;padding:8px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:1.06rem}
+.pick:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#blitz-pick .hint{margin-bottom:22px}
+.blitz-go{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.blitz-go:empty{display:none}
+.blitz-go button{min-height:38px;padding:4px 14px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--accent);font-size:.95rem;font-weight:600}
+@media (hover:hover){.blitz-go button:hover{background:var(--hover)}}
 .all-n{color:var(--muted);font-weight:400;font-size:.9em}
 .keys{--keys:12}
 @media (max-width:480px){.keys{--keys:6}}
@@ -108,10 +116,18 @@ th.es,td.es{background:var(--col-es)}
       <button data-v="20" class="on" aria-pressed="true">20</button>
       <button data-v="30" aria-pressed="false">30</button>
       <button data-v="all" aria-pressed="false" data-en="All: every form in the chosen groups">Todos <span class="all-n" id="all-n"></span></button>
+      <button data-v="blitz" aria-pressed="false" data-en="Blitz: every form of one verb">Blitz</button>
     </div>
+    <div id="blitz-pick" hidden>
+      <label class="lbl" for="blitz-verb" data-en="Verb">Verbo</label>
+      <select class="pick" id="blitz-verb"></select>
+      <p class="hint" id="blitz-about" aria-live="polite"></p>
+    </div>
+    <div id="groups-pick">
     <span class="lbl" id="l-k" data-en="Verbs">Verbos</span>
     <div class="chips four tight" id="kinds" role="group" aria-labelledby="l-k"></div>
     <p class="hint" data-en="Regular: many verbs in -ar, -er and -ir. Essential: ser, estar, ter, haver, pôr, ir. Common: fazer, dizer, dar, ver, vir, poder, querer, saber. Supplementary: trazer, ler, sair, ouvir, pedir, dormir.">Regulares: muitos verbos em -ar, -er e -ir. Essenciais: ser, estar, ter, haver, pôr, ir. Frequentes: fazer, dizer, dar, ver, vir, poder, querer, saber. Complementares: trazer, ler, sair, ouvir, pedir, dormir.</p>
+    </div>
     <label class="switch" id="vos-row">
       <input type="checkbox" id="vos" checked>
       <span class="track"></span>
@@ -159,6 +175,7 @@ th.es,td.es{background:var(--col-es)}
       <button data-v="br" aria-pressed="false" data-en="Brazilian: no tu or vós forms">Brasileiro</button>
     </div>
     <div class="chips" id="vchips" role="group" aria-label="Verbos"></div>
+    <div class="blitz-go" id="blitz-go"></div>
     <label class="switch" id="es-row">
       <input type="checkbox" id="es">
       <span class="track"></span>
